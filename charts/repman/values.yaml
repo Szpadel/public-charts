@@ -2,7 +2,7 @@ image:
   repository: buddy/repman
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: ""
+  tag: "@sha256:ebb9ebaaffc6d6c94865604cee48b4e84766adc9148e2549214808b970bdaf6f"
 
 controller:
   strategy: RollingUpdate
@@ -15,7 +15,7 @@ controller:
     role: app
   additionalContainers:
     nginx:
-      image: nginx:1.30.7@sha256:6bf31b01e278f216fa26dafd8a9b7213fffd6d4609dcd719b1821c72ec9aa28e
+      image: nginx:1.30.7@sha256:7fad6c0dff97965adbddf28027d934b111fc0221a554315dc274712f3fba24d3
       volumeMounts:
       - name: public
         mountPath: /app/public
