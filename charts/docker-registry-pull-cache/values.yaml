@@ -2,7 +2,7 @@ image:
   repository: registry
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: ""
+  tag: "@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586"
 
 env:
   REGISTRY_PROXY_REMOTEURL: https://registry-1.docker.io
