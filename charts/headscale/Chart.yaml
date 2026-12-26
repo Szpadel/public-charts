@@ -22,7 +22,7 @@ version: 0.31.0
 # follow Semantic Versioning. They should reflect the version the application is using.
 # It is recommended to use it with quotes.
 # renovate: image=ghcr.io/juanfont/headscale
-appVersion: "0.29.5"
+appVersion: "v0.29.9"
 sources:
   - https://github.com/juanfont/headscale
 dependencies:
