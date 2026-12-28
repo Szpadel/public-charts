@@ -284,6 +284,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # One failed build skips publishing for every image in the run.
+  # A change to this workflow file rebuilds all images.
   manifest:
     if: github.event_name != 'pull_request' && needs.prepare_matrix.outputs.has_changes == 'true'
     needs:
