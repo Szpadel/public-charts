@@ -2,7 +2,7 @@ image:
   repository: buddy/repman
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: ""
+  tag: "@sha256:ebb9ebaaffc6d6c94865604cee48b4e84766adc9148e2549214808b970bdaf6f"
 
 controller:
   strategy: RollingUpdate
