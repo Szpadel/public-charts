@@ -10,7 +10,7 @@ The version pins are in `Dockerfile`.
 
 - The nginx override replaces the upstream nginx version.
 - The ModSecurity override replaces the upstream library version. See the
-  [ModSecurity security fixes](https://github.com/owasp-modsecurity/ModSecurity/blob/v3.0.16/CHANGES).
+  [ModSecurity security fixes](https://github.com/owasp-modsecurity/ModSecurity/blob/v3.0.19/CHANGES).
 - The controller build updates Go modules with security fixes. The module pins
   and advisory links are in `Dockerfile`.
 - The njs override includes the security fixes in its
@@ -18,6 +18,13 @@ The version pins are in `Dockerfile`.
 - The OpenTelemetry override includes the fix for
   [CVE-2026-44967](https://github.com/open-telemetry/opentelemetry-cpp/security/advisories/GHSA-5qhm-4rfp-qqvj).
   The protobuf definitions are updated with the SDK.
+- The OWASP Core Rule Set override replaces the upstream rule version. See the
+  [rule set changes](https://github.com/coreruleset/coreruleset/blob/v4.32.0/CHANGES.md).
+  Newer rules can block requests that earlier images accepted.
+- The controller patch fixes
+  [CVE-2026-116472](https://github.com/kubernetes/kubernetes/issues/143852), which
+  upstream does not fix. It backports a
+  [commit from the SUSE fork](https://github.com/rancher/ingress-nginx/commit/5047c6e39ff4bc1323a393efbdc3f46f05d2bdce).
 - The local logging patch replaces upstream patch 19. It preserves nginx's
   log-buffer checks and the `log_escape_non_ascii` directive.
 

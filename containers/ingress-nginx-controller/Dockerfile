@@ -1,13 +1,14 @@
-ARG ALPINE_IMAGE=alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
-ARG GO_IMAGE=golang:1.27.3-alpine3.24@sha256:b8c9b82affbbb82a020bbcf998dad2ba9516944ac7e883524642a481a9505e9c
+ARG ALPINE_IMAGE=alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+ARG GO_IMAGE=golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 ARG INGRESS_NGINX_TAG=controller-v1.15.1
 ARG INGRESS_NGINX_COMMIT=0a5901f3c64f11e92e487799b8da3f00cca37515
 ARG CONTROLLER_VERSION=v1.15.1
-ARG NGINX_VERSION=1.30.7
-ARG MODSECURITY_LIB_VERSION=v3.0.16
-ARG NJS_VERSION=1.0.2
+ARG NGINX_VERSION=1.30.9
+ARG MODSECURITY_LIB_VERSION=v3.0.19
+ARG OWASP_MODSECURITY_CRS_VERSION=v4.32.0
+ARG NJS_VERSION=1.0.3
 ARG OPENTELEMETRY_CPP_VERSION=v1.30.0
-ARG OPENTELEMETRY_PROTO_VERSION=v1.11.1
+ARG OPENTELEMETRY_PROTO_VERSION=v1.12.0
 
 FROM ${ALPINE_IMAGE} AS upstream-source
 ARG INGRESS_NGINX_TAG
@@ -15,24 +16,29 @@ ARG INGRESS_NGINX_COMMIT
 RUN apk add --no-cache ca-certificates git \
   && git clone --branch "${INGRESS_NGINX_TAG}" --depth 1 https://github.com/kubernetes/ingress-nginx.git /src \
   && test "$(git -C /src rev-parse HEAD)" = "${INGRESS_NGINX_COMMIT}"
+# Upstream retired before CVE-2026-116472 was reported: https://github.com/kubernetes/kubernetes/issues/143852
+COPY patches/controller/ /controller-patches/
+RUN git -C /src apply /controller-patches/*.patch
 
 FROM ${ALPINE_IMAGE} AS nginx-builder
 ARG NGINX_VERSION
 ARG MODSECURITY_LIB_VERSION
+ARG OWASP_MODSECURITY_CRS_VERSION
 ARG NJS_VERSION
 ARG OPENTELEMETRY_CPP_VERSION
 ARG OPENTELEMETRY_PROTO_VERSION
 COPY --from=upstream-source /src/images/nginx/rootfs /
-COPY patches/19_nginx-1.30.7-log_escape_non_ascii.patch /patches/19_nginx-1.27.1-log_escape_non_ascii.patch
-# ModSecurity 3.0.15 and 3.0.16 fix CVEs present in the upstream 3.0.14 pin.
-# https://github.com/owasp-modsecurity/ModSecurity/blob/v3.0.16/CHANGES
-# ModSecurity 3.0.16 requires nested Mbed TLS submodules (configure.ac).
+COPY patches/19_nginx-1.30.9-log_escape_non_ascii.patch /patches/19_nginx-1.27.1-log_escape_non_ascii.patch
+# ModSecurity 3.0.15 through 3.0.19 fix CVEs present in the upstream 3.0.14 pin.
+# https://github.com/owasp-modsecurity/ModSecurity/blob/v3.0.19/CHANGES
+# ModSecurity 3.0.16 and later require nested Mbed TLS submodules (configure.ac).
 # njs fixes: https://nginx.org/en/docs/njs/changes.html
 # OpenTelemetry fix: https://github.com/open-telemetry/opentelemetry-cpp/security/advisories/GHSA-5qhm-4rfp-qqvj
 # Match the nginx telemetry module's C++17 build. SDK api/CMakeLists.txt maps ON to C++23.
 RUN rm /patches/28_nginx-1.27.1-CVE-2025-23419.patch \
   && sed -i "s/^export NGINX_VERSION=.*/export NGINX_VERSION=${NGINX_VERSION}/" /build.sh \
   && sed -i "s/^export MODSECURITY_LIB_VERSION=.*/export MODSECURITY_LIB_VERSION=${MODSECURITY_LIB_VERSION}/" /build.sh \
+  && sed -i "s/^export OWASP_MODSECURITY_CRS_VERSION=.*/export OWASP_MODSECURITY_CRS_VERSION=${OWASP_MODSECURITY_CRS_VERSION}/" /build.sh \
   && sed -i "s/^export NJS_VERSION=.*/export NJS_VERSION=${NJS_VERSION}/" /build.sh \
   && sed -i "s/^export OPENTELEMETRY_CPP_VERSION=.*/export OPENTELEMETRY_CPP_VERSION=${OPENTELEMETRY_CPP_VERSION}/" /build.sh \
   && sed -i "s/^export OPENTELEMETRY_PROTO_VERSION=.*/export OPENTELEMETRY_PROTO_VERSION=${OPENTELEMETRY_PROTO_VERSION}/" /build.sh \
@@ -42,6 +48,10 @@ RUN rm /patches/28_nginx-1.27.1-CVE-2025-23419.patch \
   && apk upgrade \
   && apk add -U bash pcre2-dev --no-cache \
   && /build.sh
+
+# The upstream include list predates this rule file, which ships in newer CRS releases.
+RUN crs=/etc/nginx/owasp-modsecurity-crs \
+  && sed -i "/REQUEST-949-BLOCKING-EVALUATION.conf/i Include $crs/rules/REQUEST-999-COMMON-EXCEPTIONS-AFTER.conf" "$crs/nginx-modsecurity.conf"
 
 FROM ${ALPINE_IMAGE} AS nginx-base
 ENV PATH=$PATH:/usr/local/luajit/bin:/usr/local/nginx/sbin:/usr/local/nginx/bin
@@ -72,7 +82,6 @@ RUN apk update \
     tzdata \
     grpc-cpp \
     libprotobuf \
-    abseil-cpp-crc-cpu-detect \
     abseil-cpp-vlog-config-internal \
   && ln -s /usr/local/nginx/sbin/nginx /sbin/nginx \
   && adduser -S -D -H -u 101 -h /usr/local/nginx \
@@ -102,9 +111,11 @@ WORKDIR /src
 # https://vuln.go.dev/ID/GO-2026-5024, https://vuln.go.dev/ID/GO-2026-6629.
 RUN apk add --no-cache git \
   && GOTOOLCHAIN=local go get \
-    golang.org/x/net@v0.61.0 \
-    golang.org/x/sys@v0.49.0 \
-    golang.org/x/text@v0.43.0 \
+    golang.org/x/net@v0.65.0 \
+    golang.org/x/sys@v0.51.0 \
+    golang.org/x/text@v0.45.0 \
+    github.com/go-openapi/swag/yamlutils@v0.31.0 \
+    go.opentelemetry.io/otel/trace@v1.48.0 \
   && PKG=k8s.io/ingress-nginx \
     ARCH="${TARGETARCH}" \
     COMMIT_SHA="${INGRESS_NGINX_COMMIT}" \

@@ -1,11 +1,10 @@
-FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a AS base_alpine
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS base_alpine
 
-FROM base_alpine AS build-languagetool
-ENV VERSION=6.6
-RUN apk add --no-cache curl
+# languagetool.org publishes no release zip after 6.6. Newer releases are on Maven Central.
+FROM maven:3.9.16-eclipse-temurin-17-alpine@sha256:b7c8d7298dbabbe750441736cd99a1d120a58083d5af8d2bd75a1624cfdd8f3a AS build-languagetool
 WORKDIR /build
-RUN curl -fL https://languagetool.org/download/LanguageTool-${VERSION}.zip -O
-RUN unzip LanguageTool-${VERSION}.zip && mv LanguageTool-${VERSION} /app
+COPY pom.xml .
+RUN mvn -B -ntp dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=/app/libs
 
 FROM base_alpine AS build-fasttext
 ENV VERSION=0.9.2
@@ -22,7 +21,8 @@ WORKDIR /app
 RUN curl -fL https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.bin -O
 
 FROM base_alpine AS languagetool-server
-RUN apk add --no-cache openjdk17-jre-headless tini libhunspell
+# LanguageTool bundles a glibc build of Hunspell, which German needs.
+RUN apk upgrade --no-cache && apk add --no-cache openjdk17-jre-headless tini libhunspell gcompat libstdc++
 RUN addgroup -S languagetool && adduser -S languagetool -G languagetool
 COPY --from=build-languagetool /app /app
 COPY --from=build-fasttext /app/fasttext /app/fasttext
@@ -34,5 +34,5 @@ RUN echo "fasttextModel=/app/lid.176.bin" > server.properties \
 EXPOSE 8081
 USER languagetool
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["java", "-cp", "languagetool-server.jar", "org.languagetool.server.HTTPServer", \
+CMD ["java", "-cp", "libs/*", "org.languagetool.server.HTTPServer", \
     "--config", "server.properties", "--public", "--port", "8081", "--allow-origin"]

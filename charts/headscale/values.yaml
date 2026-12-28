@@ -21,7 +21,7 @@ headplane:
   enabled: true
   image:
     repository: ghcr.io/tale/headplane
-    tag: 0.8.2
+    tag: 0.8.4
     pullPolicy: IfNotPresent
   cookieSecret:
     create: true

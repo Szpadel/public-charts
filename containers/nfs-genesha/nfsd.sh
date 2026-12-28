@@ -7,7 +7,10 @@ stop()
 {
   echo "SIGTERM caught, terminating Ganesha NFS process..."
   # Kill ganesha.nfsd gracefully
-  pkill -TERM ganesha.nfsd
+  if [ -n "${GANESHA_PID:-}" ]; then
+    kill -TERM "${GANESHA_PID}"
+    wait "${GANESHA_PID}"
+  fi
   echo "Terminated."
   exit
 }

@@ -15,7 +15,7 @@ controller:
     role: app
   additionalContainers:
     nginx:
-      image: nginx:1.30.7@sha256:6bf31b01e278f216fa26dafd8a9b7213fffd6d4609dcd719b1821c72ec9aa28e
+      image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
       volumeMounts:
       - name: public
         mountPath: /app/public
