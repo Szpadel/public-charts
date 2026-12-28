@@ -12,7 +12,7 @@
 <dependency><groupId>ognl</groupId><artifactId>ognl</artifactId><version>3.4.19</version></dependency>
 <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-core</artifactId><version>1.18.1</version></dependency>
 <dependency><groupId>io.opentelemetry</groupId><artifactId>opentelemetry-api</artifactId><version>1.69.1</version></dependency>
-<dependency><groupId>io.projectreactor</groupId><artifactId>reactor-core</artifactId><version>3.8.10</version></dependency>
+<dependency><groupId>io.projectreactor</groupId><artifactId>reactor-core</artifactId><version>3.9.1</version></dependency>
 <dependency><groupId>org.mybatis</groupId><artifactId>mybatis</artifactId><version>3.6.0</version></dependency>
 </dependencies></dependencyManagement>
 <dependencies><dependency><groupId>org.languagetool</groupId><artifactId>languagetool-server</artifactId><version>6.8</version></dependency>
